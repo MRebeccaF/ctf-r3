@@ -18,21 +18,37 @@
             display: inline-block;
             box-shadow: 0 0 15px #00ff0033;
         }
+        .button-group {
+            margin-top: 20px;
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+        }
         button {
             background-color: #00ff00;
             color: #0d0d0d;
             padding: 12px 24px;
-            border: none;
+            border: 1px solid #00ff00;
             cursor: pointer;
             font-family: inherit;
             font-size: 18px;
             font-weight: bold;
-            margin-top: 20px;
-            transition: background-color 0.2s;
+            transition: background-color 0.2s, color 0.2s, opacity 0.5s;
         }
         button:hover {
             background-color: #00cc00;
+            border-color: #00cc00;
         }
+        
+        /* Secondary styling for the download button */
+        #download-btn {
+            background-color: #0d0d0d;
+            color: #00ff00;
+        }
+        #download-btn:hover {
+            background-color: #1a1a1a;
+        }
+
         /* The animation triggered on click */
         .glitch-anim {
             animation: shake 0.3s cubic-bezier(.36,.07,.19,.97) both;
@@ -58,6 +74,8 @@
             border: 1px dashed #00ff00;
             color: #00ff00;
         }
+        
+        /* Utility class to hide elements */
         .hidden {
             display: none !important;
         }
@@ -68,7 +86,12 @@
         <h1>Vault 3.0</h1>
         <p>System status: Locked.</p>
         
-        <button id="reveal-btn" onclick="handleInteraction()">Reveal Code</button>
+        <div class="button-group">
+            <button id="reveal-btn" onclick="handleInteraction()">Reveal Code</button>
+            
+            <!-- Hidden by default now -->
+            <button id="download-btn" class="hidden" onclick="downloadSource()">Download Source</button>
+        </div>
         
         <div id="message-box"></div>
         
@@ -78,6 +101,26 @@
     <script>
         // Use sessionStorage so the click count persists even if they refresh the page!
         let clickCount = sessionStorage.getItem('ctfClicks') ? parseInt(sessionStorage.getItem('ctfClicks')) : 0;
+
+        // If they already clicked enough times in a previous session, keep the download button visible
+        if (clickCount >= 3) {
+            document.getElementById("download-btn").classList.remove("hidden");
+        }
+
+        function showBrokenHint() {
+            const msgBox = document.getElementById("message-box");
+            const downloadBtn = document.getElementById("download-btn");
+
+            msgBox.innerText = "The website is broken... maybe try fixing it?";
+            msgBox.style.color = "#ff5555";
+            downloadBtn.classList.remove("hidden");
+        }
+
+        function isVaultUnlocked() {
+            const display = document.getElementById("flag-container");
+
+            return display.innerText.trim() !== "" && !display.classList.contains("hidden");
+        }
 
         function handleInteraction() {
             const btn = document.getElementById("reveal-btn");
@@ -91,23 +134,26 @@
             clickCount++;
             sessionStorage.setItem('ctfClicks', clickCount); // Save progress
 
-            // Click 1 and 2: Do nothing except animate
-            if (clickCount < 3) {
-                return; 
-            }
-            
-            // Click 3: The initial hint
-            if (clickCount === 3) {
-                msgBox.innerText = "The website is broken... maybe try fixing it?";
-                return;
-            }
+            try {
+                runBrokenCode();
 
-            // Click 4+: Run the broken execution sequence
-            runBrokenCode();
+                if (!isVaultUnlocked()) {
+                    throw new Error("Vault code ran, but the answer is still hidden.");
+                }
+
+                sessionStorage.removeItem('ctfClicks');
+            } catch (error) {
+                if (clickCount >= 3) {
+                    showBrokenHint();
+                } else {
+                    msgBox.innerText = "";
+                    msgBox.style.color = "#ff5555";
+                }
+            }
         }
 
         function runBrokenCode() {
-            const secret = [105, 126, 44, 81, 93, 25, 72, 101, 78, 25, 72, 95, 77, 101, 67, 30, 89, 94, 25, 88, 87];
+            const secret = [105, 126, 108, 81, 93, 25, 72, 117, 78, 25, 72, 95, 77, 117, 71, 30, 89, 94, 25, 88, 87];
             const key = 42;
             let output = "";
             const msgBox = document.getElementById("message-box");
@@ -116,7 +162,7 @@
             msgBox.innerText = "Attempting decryption... Analyzing array bounds...";
             
             // BUG 1: Off-by-one loop error (change <= to <)
-            for (let i = 0; i <= secret.length; i++) {
+            for (let i = 0; i < secret.length; i++) {
                 let decryptedChar = secret[i].valueOf() ^ key;
                 output += String.fromCharCode(decryptedChar);
             }
@@ -125,18 +171,41 @@
             msgBox.innerText = "Array decrypted! Injecting into DOM...";
 
             // BUG 2: Typo in DOM method (change ID to Id)
-            const display = document.getElementByID("flag-container");
+            const display = document.getElementById("flag-container");
             display.innerText = output;
 
             // MILESTONE 3: The script finishes without crashing, BUT the code is still hidden.
             msgBox.innerText = "Injection complete! Adjusting visibility classes...";
 
             // BUG 3: Class mismatch (change "invisible" to "hidden")
-            display.classList.remove("invisible");
+            display.classList.remove("hidden");
 
             // Final Message
             msgBox.innerText = "Vault unlocked. Code revealed!";
             msgBox.style.color = "#00ff00";
+        }
+
+        function saveSource(html) {
+            const blob = new Blob([html], { type: 'text/html' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'vault_3_challenge.html';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        // Download the source code directly
+        function downloadSource() {
+            fetch(window.location.href)
+                .then(response => response.text())
+                .then(html => saveSource(html))
+                .catch(err => {
+                    const html = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+                    saveSource(html);
+                });
         }
     </script>
 </body>
