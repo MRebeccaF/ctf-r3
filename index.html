@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Round 3: The Broken Vault</title>
+    <style>
+        body {
+            background-color: #0d0d0d;
+            color: #00ff00;
+            font-family: 'Courier New', Courier, monospace;
+            text-align: center;
+            margin-top: 15%;
+        }
+        .container {
+            border: 1px solid #00ff00;
+            padding: 40px;
+            display: inline-block;
+            box-shadow: 0 0 15px #00ff0033;
+        }
+        button {
+            background-color: #00ff00;
+            color: #0d0d0d;
+            padding: 12px 24px;
+            border: none;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 18px;
+            font-weight: bold;
+            margin-top: 20px;
+            transition: background-color 0.2s;
+        }
+        button:hover {
+            background-color: #00cc00;
+        }
+        /* The animation triggered on click */
+        .glitch-anim {
+            animation: shake 0.3s cubic-bezier(.36,.07,.19,.97) both;
+            background-color: #ffffff !important;
+        }
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-1px, 0, 0); }
+            20%, 80% { transform: translate3d(2px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+            40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
+        #message-box {
+            margin-top: 20px;
+            min-height: 20px;
+            font-style: italic;
+            color: #ff5555;
+        }
+        #flag-container {
+            margin-top: 30px;
+            font-size: 24px;
+            background: #1a1a1a;
+            padding: 10px;
+            border: 1px dashed #00ff00;
+            color: #00ff00;
+        }
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Vault 3.0</h1>
+        <p>System status: Locked.</p>
+        
+        <button id="reveal-btn" onclick="handleInteraction()">Reveal Code</button>
+        
+        <div id="message-box"></div>
+        
+        <div id="flag-container" class="hidden"></div>
+    </div>
+
+    <script>
+        // Use sessionStorage so the click count persists even if they refresh the page!
+        let clickCount = sessionStorage.getItem('ctfClicks') ? parseInt(sessionStorage.getItem('ctfClicks')) : 0;
+
+        function handleInteraction() {
+            const btn = document.getElementById("reveal-btn");
+            const msgBox = document.getElementById("message-box");
+            
+            // Trigger the glitch animation on the button
+            btn.classList.remove("glitch-anim");
+            void btn.offsetWidth; // Trigger DOM reflow to restart animation
+            btn.classList.add("glitch-anim");
+            
+            clickCount++;
+            sessionStorage.setItem('ctfClicks', clickCount); // Save progress
+
+            // Click 1 and 2: Do nothing except animate
+            if (clickCount < 3) {
+                return; 
+            }
+            
+            // Click 3: The initial hint
+            if (clickCount === 3) {
+                msgBox.innerText = "The website is broken... maybe try fixing it?";
+                return;
+            }
+
+            // Click 4+: Run the broken execution sequence
+            runBrokenCode();
+        }
+
+        function runBrokenCode() {
+            const secret = [105, 126, 44, 81, 93, 25, 72, 101, 78, 25, 72, 95, 77, 101, 67, 30, 89, 94, 25, 88, 87];
+            const key = 42;
+            let output = "";
+            const msgBox = document.getElementById("message-box");
+
+            // MILESTONE 1: If Bug 1 is not fixed, the script crashes and freezes on this message.
+            msgBox.innerText = "Attempting decryption... Analyzing array bounds...";
+            
+            // BUG 1: Off-by-one loop error (change <= to <)
+            for (let i = 0; i <= secret.length; i++) {
+                let decryptedChar = secret[i].valueOf() ^ key;
+                output += String.fromCharCode(decryptedChar);
+            }
+
+            // MILESTONE 2: If Bug 2 is not fixed, the script crashes and freezes on this message.
+            msgBox.innerText = "Array decrypted! Injecting into DOM...";
+
+            // BUG 2: Typo in DOM method (change ID to Id)
+            const display = document.getElementByID("flag-container");
+            display.innerText = output;
+
+            // MILESTONE 3: The script finishes without crashing, BUT the code is still hidden.
+            msgBox.innerText = "Injection complete! Adjusting visibility classes...";
+
+            // BUG 3: Class mismatch (change "invisible" to "hidden")
+            display.classList.remove("invisible");
+
+            // Final Message
+            msgBox.innerText = "Vault unlocked. Code revealed!";
+            msgBox.style.color = "#00ff00";
+        }
+    </script>
+</body>
+</html>
